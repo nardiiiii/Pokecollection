@@ -5,14 +5,13 @@
 # L'app esce senza firma: la firma SideInstaller sul telefono.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REPO="${REPO:-nardiiiii/Pokecollection-source}"
-SRC="${SRC:-$ROOT/../Pokecollection-source}"
+REPO="${REPO:-nardiiiii/Pokecollection}"
 # Identificativo dell'app pubblica, uguale a quello in project.yml.
 PUBLIC_ID=app.pokecollection
 WORK="$HOME/Library/Caches/pokecollection-release"
 stop() { echo "STOP: $*" >&2; exit 1; }
-mkdir -p "$WORK" "$SRC"; SRC="$(cd "$SRC" && pwd)"
-JSON="$SRC/pokecollection.json"; PENDING="$WORK/pending"
+mkdir -p "$WORK"
+JSON="$ROOT/pokecollection.json"; PENDING="$WORK/pending"
 
 controlla() { # cartella: nessun dato personale, in nessun file
   local dir="$1" found=0 p
@@ -103,15 +102,19 @@ P
 pubblica() {
   [ -f "$PENDING/version" ] || stop "prima esegui: tools/pubblica.sh prepara \"novità\""
   local version; version="$(cat "$PENDING/version")"
-  [ -d "$SRC/.git" ] || stop "manca il repository della sorgente in $SRC"
+  # La release deve corrispondere al codice già online.
+  git -C "$ROOT" fetch -q origin main
+  [ "$(git -C "$ROOT" branch --show-current)" = main ] || stop "non sei sul ramo main"
+  [ -z "$(git -C "$ROOT" status --porcelain)" ] || stop "ci sono modifiche senza commit"
+  [ "$(git -C "$ROOT" rev-parse HEAD)" = "$(git -C "$ROOT" rev-parse origin/main)" ] || stop "il ramo main non coincide con GitHub"
   controlla "$PENDING/ipa"; controlla "$PENDING/web"
   # Prima l'app, poi la sorgente: così la sorgente non punta mai a un file che non c'è.
   gh release create "v$version" "$PENDING/Pokecollection.ipa" --repo "$REPO" --title "$version" \
     --notes "$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["apps"][0]["versionDescription"])' "$PENDING/pokecollection.json")"
-  cp "$PENDING/web/"* "$SRC/"
-  git -C "$SRC" add pokecollection.json icon.png
-  git -C "$SRC" commit -qm "Versione $version"
-  git -C "$SRC" push -q origin main
+  cp "$PENDING/web/"* "$ROOT/"
+  git -C "$ROOT" add pokecollection.json icon.png
+  git -C "$ROOT" commit -qm "Versione $version"
+  git -C "$ROOT" push -q origin main
   rm -rf "$PENDING"
   echo "Pubblicata la $version"
 }
