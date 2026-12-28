@@ -1,0 +1,9 @@
+.build/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+.DS_Store
+.cardtrader_token
+Esempi/
+File.txt
+Pokecollection-backup*
